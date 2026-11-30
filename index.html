@@ -237,6 +237,7 @@ function loadEmbedded(){
   try{ CITYMAP = JSON.parse($('#__CITYMAP_SCRIPT__').textContent); }catch(e){ CITYMAP={}; }
   try{ const raw = JSON.parse($('#__DATA_SCRIPT__').textContent); ALL = toObj(raw.cols, raw.rows); }
   catch(e){ ALL=[]; console.error('embed parse',e); }
+  ALL = ALL.concat(adjustmentRows());
   FILT = ALL.slice();
 }
 
@@ -291,6 +292,7 @@ function ingestRaw(raw){
       Cidade:cidade, UF:geo[0], RegiaoGeo:geo[1]
     };
   });
+  ALL = ALL.concat(adjustmentRows());
   FILT = ALL.slice();
   render();
 }
@@ -326,7 +328,7 @@ const fmtRatio = r=> (r*100).toLocaleString('pt-BR',{minimumFractionDigits:2,max
 
 function yearStats(rows){
   const m={};
-  for(const r of rows){ const a=r.Ano; if(!a) continue; (m[a]=m[a]||{f:0,nf:0,n:0}); m[a].f+=+r.Frete||0; m[a].nf+=+r.ValorNF||0; m[a].n++; }
+  for(const r of rows){ const a=r.Ano; if(!a) continue; (m[a]=m[a]||{f:0,nf:0,n:0}); m[a].f+=+r.Frete||0; m[a].nf+=+r.ValorNF||0; if(!r.Ajuste) m[a].n++; }
   return m;
 }
 function samePeriodStats(rows){
@@ -336,7 +338,7 @@ function samePeriodStats(rows){
   let cut='0000';
   for(const r of rows){ if(r.Ano===partial && r.Data){ const md=r.Data.slice(5,7)+r.Data.slice(8,10); if(md>cut) cut=md; } }
   const m={};
-  for(const r of rows){ if(!r.Ano||!r.Data) continue; const md=r.Data.slice(5,7)+r.Data.slice(8,10); if(md<=cut){ (m[r.Ano]=m[r.Ano]||{f:0,nf:0,n:0}); m[r.Ano].f+=+r.Frete||0; m[r.Ano].nf+=+r.ValorNF||0; m[r.Ano].n++; } }
+  for(const r of rows){ if(!r.Ano||!r.Data) continue; const md=r.Data.slice(5,7)+r.Data.slice(8,10); if(md<=cut){ (m[r.Ano]=m[r.Ano]||{f:0,nf:0,n:0}); m[r.Ano].f+=+r.Frete||0; m[r.Ano].nf+=+r.ValorNF||0; if(!r.Ajuste) m[r.Ano].n++; } }
   return {stats:m, cut, partial};
 }
 
@@ -406,6 +408,14 @@ const kpiState = { k1:{year:'all',compare:false,resp:'all'}, k2:{year:'all',comp
 let chartReg = [];
 const FRETE_LINE='#C64A32', K2_LINE='#3A7CA5';
 const NF_LEFTW=84; // largura fixa da coluna à esquerda (eixo do gráfico = 1ª coluna da tabela), para alinhar os meses
+const ADJUSTES = [
+  {transp:'AIRSUPLLY', ano:2026, mes:10, valor:2804.29, data:'2026-10-20', motivo:'Falta de consolidação — 2ª quinzena de outubro'},
+  {transp:'AIRSUPLLY', ano:2026, mes:11, valor:2845.28, data:'2026-11-10', motivo:'Falta de consolidação e divergência na tarifa — 1ª quinzena de novembro'}
+];
+function adjustmentRows(){
+  return ADJUSTES.map(a=>({ CTRC:'ABATIMENTO', Data:a.data, Remetente:'', Destinatario:'', Responsavel:'', Peso:0, Volume:0, ValorNF:0, Frete:-Math.abs(a.valor), FreteNF:0, Transportadora:a.transp, Mes:'', Ano:a.ano, AnoMes:a.ano+'_'+String(a.mes).padStart(2,'0'), Regiao:'', Fluxo:'', Cidade:'', UF:'', RegiaoGeo:'', Ajuste:true, motivo:a.motivo }));
+}
+function totalAbatimentos(year){ return ADJUSTES.filter(a=>!year||+a.ano===+year).reduce((s,a)=>s+Math.abs(a.valor),0); }
 function nfBar(){ return hexA(cssVar('--text-muted'),.30); }
 const cap = s=> s.charAt(0).toUpperCase()+s.slice(1);
 
@@ -728,7 +738,7 @@ const VOL_BANDS = [
   {label:'50+',min:51,max:Infinity}
 ];
 function volSegOk(r){ if(kpiVolState.seg==='all') return true; const b2c=(r.Responsavel||'').trim().toUpperCase()==='E-COMMERCE'; return kpiVolState.seg==='b2c'? b2c : !b2c; }
-function volBaseRows(){ return FILT.filter(r=> (kpiVolState.transp==='all'||r.Transportadora===kpiVolState.transp) && volSegOk(r)); }
+function volBaseRows(){ return FILT.filter(r=> !r.Ajuste && (kpiVolState.transp==='all'||r.Transportadora===kpiVolState.transp) && volSegOk(r)); }
 function volEffCompare(){ return kpiVolState.compare && kpiVolState.mode==='faixa'; }
 function volBandStats(rows){
   return VOL_BANDS.map(b=>{ let f=0,nf=0,n=0,vs=0;
