@@ -941,6 +941,20 @@ function kpi3CardHTML(){
     const cells=years.map(y=>{ const s=m[t][y]; const r=(s&&s.nf>0)? s.f/s.nf*100 : null; return `<td class="tbl-num">${ratioPill(r)}</td>`; }).join('');
     return `<tr><td class="tbl-name">${t}</td>${cells}<td class="tbl-num tnum" style="color:var(--text-muted)">${fmtBRL0(tot[t])}</td></tr>`;
   }).join('');
+  const abatTot = (typeof totalAbatimentos==='function') ? totalAbatimentos() : 0;
+  const ex = v => Math.abs(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  let abatFoot='';
+  if(abatTot>0 && typeof ADJUSTES!=='undefined'){
+    const itens = ADJUSTES.map(a=>`${a.transp} · ${a.ano} · ${ex(a.valor)} (${a.motivo})`).join(' · ');
+    abatFoot = `
+      <div class="mt-3 pt-3" style="border-top:1px solid var(--surface-3)">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="text-[12px]" style="color:var(--text-muted)"><span style="color:var(--pos);font-weight:600">Abatimentos recuperados no período:</span> ${itens}</div>
+          <div class="tnum font-semibold text-[14px]" style="color:var(--pos)">− ${ex(abatTot)}</div>
+        </div>
+        <div class="text-[11px] mt-1" style="color:var(--text-dim)">Créditos de fatura (fora do CTE) já descontados do frete líquido nas visões por transportadora, mês e ano.</div>
+      </div>`;
+  }
   return `
     <div class="surface rounded-2xl p-4 md:p-5">
       <div class="mb-3">
@@ -953,6 +967,7 @@ function kpi3CardHTML(){
           <tbody>${body}</tbody>
         </table>
       </div>
+      ${abatFoot}
     </div>`;
 }
 
